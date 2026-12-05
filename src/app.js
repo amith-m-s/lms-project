@@ -57,6 +57,14 @@ app.post('/enroll', (req, res) => {
     return res.status(404).json({ error: 'Course not found' });
   }
 
+  const alreadyEnrolled = enrollments.some(
+    (item) => item.studentId === studentId && item.course === course.title
+  );
+
+  if (alreadyEnrolled) {
+    return res.status(409).json({ error: 'Student is already enrolled in this course' });
+  }
+
   const enrollment = {
     enrollmentId: enrollments.length + 1,
     studentId,

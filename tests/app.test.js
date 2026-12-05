@@ -35,6 +35,39 @@ describe('LMS API Endpoints', () => {
     });
   });
 
+  test('POST /enroll rejects duplicate enrollment after normalizing the student ID', async () => {
+    const first = await request(app)
+      .post('/enroll')
+      .send({ studentId: ' STU_DUPLICATE ', courseId: 1 });
+    const duplicate = await request(app)
+      .post('/enroll')
+      .send({ studentId: 'STU_DUPLICATE', courseId: '1' });
+    const matching = (await request(app).get('/enrollments')).body.filter(
+      (item) => item.studentId === 'STU_DUPLICATE' && item.course === 'Introduction to DevOps'
+    );
+
+    expect(first.statusCode).toBe(201);
+    expect(duplicate.statusCode).toBe(409);
+    expect(duplicate.body).toHaveProperty(
+      'error',
+      'Student is already enrolled in this course'
+    );
+    expect(matching).toHaveLength(1);
+  });
+
+  test('POST /enroll allows the same student to enroll in a different course', async () => {
+    const first = await request(app)
+      .post('/enroll')
+      .send({ studentId: 'STU_MULTI_COURSE', courseId: 1 });
+    const second = await request(app)
+      .post('/enroll')
+      .send({ studentId: 'STU_MULTI_COURSE', courseId: 2 });
+
+    expect(first.statusCode).toBe(201);
+    expect(second.statusCode).toBe(201);
+    expect(second.body.course).toBe('Agile Methodologies');
+  });
+
   test('POST /enroll returns 404 for a well-formed but unknown course ID', async () => {
     const before = (await request(app).get('/enrollments')).body.length;
     const response = await request(app)
